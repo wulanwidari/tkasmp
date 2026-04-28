@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ramadhan Run 2026 - Berburu Takjil</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f9fafb;
+        }
+
+        .gradient-bg {
+            background: linear-gradient(135deg, #064e3b 0%, #065f46 50%, #0f766e 100%);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #10b981;
+            border-radius: 10px;
+        }
+
+        .btn-bounce:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="antialiased text-gray-900">
+
+    <div id="app">
+        <!-- Area Konten Dinamis -->
+        <div id="screen-container"></div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- CONFIG & INIT ---
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'ramadhan-tka-2026-v1';
+
+        // --- DATABASE SOAL ---
+        const database = {
+            mudah: [
+                { q: "Manakah penulisan kata serapan yang baku di bawah ini?", o: ["Apotik", "Analisa", "Kwitansi", "Apotek"], c: 3 },
+                { q: "Kalimat manakah yang menggunakan tanda baca koma (,) secara tepat?", o: ["Saya membeli buku, pensil dan penghapus.", "Ibu pergi ke pasar, sedangkan ayah bekerja.", "Dia mengatakan, bahwa hari ini hujan.", "Karena hari hujan maka, saya tidak datang."], c: 1 },
+                { q: "Penulisan judul karangan yang tepat adalah...", o: ["Laporan Hasil Observasi Di Halaman Sekolah", "Laporan Hasil Observasi di Halaman Sekolah", "Laporan Hasil Observasi Di halaman Sekolah", "Laporan hasil observasi di halaman sekolah"], c: 1 },
+                { q: "Kata 'mempublikasikan' berasal dari imbuhan me-kan dan kata dasar...", o: ["Publikasi", "Publik", "Publis", "Mempublikasi"], c: 1 },
+                { q: "Sinonim dari kata 'signifikan' adalah...", o: ["Berlebihan", "Nyata/Berarti", "Sederhana", "Samar"], c: 1 }
+            ],
+            sedang: [
+                { q: "Bacalah teks berikut:\n\"Peningkatan volume kendaraan di kota besar memicu polusi udara yang parah.\"\n\nInti dari kalimat tersebut adalah...", o: ["Volume kendaraan memicu polusi", "Kota besar memicu polusi", "Polusi udara parah", "Kesehatan warga terganggu"], c: 0 },
+                { q: "Apa yang dimaksud dengan ide pokok paragraf?", o: ["Kalimat pertama paragraf", "Kalimat penjelas paragraf", "Masalah utama yang dibahas", "Kesimpulan akhir paragraf"], c: 2 },
+                { q: "Manakah kalimat yang menunjukkan hubungan sebab-akibat?", o: ["Dia belajar sangat giat.", "Ibu sedang memasak di dapur.", "Ia terlambat sekolah karena bangun kesiangan.", "Mereka bermain bola di lapangan."], c: 2 },
+                { q: "Cermati kutipan puisi berikut:\n\"Deburan ombak itu bernyanyi memanggil namamu...\"\n\nMajas yang digunakan adalah...", o: ["Metafora", "Hiperbola", "Personifikasi", "Litotes"], c: 2 },
+                { q: "Kalimat yang menggunakan kata tidak baku adalah...", o: ["Dia sedang mengantre di loket.", "Jadwal ujian sudah keluar.", "Ibu membeli sistim baru.", "Kualitas produk ini sangat baik."], c: 2 }
+            ],
+            sulit: [
+                { q: "[HOTS] Di tengah gempuran teknologi, minat baca buku fisik menurun, namun akses digital naik.\n\nParadoksnya adalah...", o: ["Teknologi membantu minat baca.", "Informasi mudah tapi minat baca fisik turun.", "Informasi digital sulit diakses.", "Buku fisik lebih baik dari digital."], c: 1 },
+                { q: "[HOTS] \"Meskipun alurnya sedikit lambat, novel ini berhasil membangun ketegangan.\"\n\nKelebihan karya tersebut adalah...", o: ["Alur lambat", "Bagian tengah novel", "Ketegangan yang konsisten", "Novel yang panjang"], c: 2 },
+                { q: "[HOTS] \"Menyesal tua tak berdaya / Terasa penat tulang belulang\"\n\nAmanat puisi di atas adalah...", o: ["Tua itu pasti duka", "Gunakan masa muda dengan baik", "Jangan bekerja terlalu keras", "Sabar menghadapi masa tua"], c: 1 },
+                { q: "[HOTS] Kalimat efektif di bawah ini adalah...", o: ["Bagi para siswa-siswa dilarang merokok.", "Para hadirin sekalian dipersilakan duduk.", "Rapat itu membahas cara memajukan desa.", "Ia pergi ke pasar naik sepeda motor warna merah."], c: 2 },
+                { q: "[HOTS] \"Penulis lihai memainkan emosi lewat deskripsi latar yang kelam.\"\n\nKata 'kelam' merujuk pada...", o: ["Warna cat dinding", "Suasana yang mencekam", "Waktu malam hari", "Perasaan tokoh utama"], c: 1 }
+            ]
+        };
+
+        const bonusData = {
+            mudah: { word: "DIKSI", scrambled: ["I", "S", "K", "D", "I"] },
+            sedang: { word: "MAJAS", scrambled: ["S", "A", "J", "A", "M"] },
+            sulit: { word: "SUKSES", scrambled: ["S", "E", "K", "S", "U", "S"] }
+        };
+
+        // --- STATE MANAGEMENT ---
+        let state = {
+            user: null,
+            userName: '',
+            userClass: '',
+            currentScreen: 'login', // login, play, bonus, result
+            level: 'mudah',
+            qIdx: 0,
+            score: 0,
+            takjil: 0,
+            leaderboard: [],
+            bonusInput: '',
+            availableLetters: [],
+            isAnswering: false
+        };
+
+        // --- CORE FUNCTIONS ---
+        async function init() {
+            // RULE 3: Auth Before Queries
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Autentikasi gagal:", error);
+            }
+
+            onAuthStateChanged(auth, (u) => {
+                state.user = u;
+                if (u) {
+                    listenToLeaderboard();
+                }
+                render();
+            });
+        }
+
+        function listenToLeaderboard() {
+            if (!state.user) return;
+
+            // RULE 1: Strict Paths
+            const scoresRef = collection(db, 'artifacts', appId, 'public', 'data', 'scores');
+            
+            // Ditambahkan callback error untuk mencegah silent failure (perbaikan permission-denied)
+            onSnapshot(scoresRef, (snapshot) => {
+                const data = snapshot.docs.map(doc => doc.data());
+                // Sorting dilakukan di memori (Rule 2: No Complex Queries)
+                state.leaderboard = data.sort((a, b) => b.score - a.score).slice(0, 10);
+                if (state.currentScreen === 'result') render();
+            }, (error) => {
+                console.error("Firestore Error:", error);
+            });
+        }
+
+        function render() {
+            const container = document.getElementById('screen-container');
+            if (!container) return;
+            container.innerHTML = '';
+
+            if (state.currentScreen === 'login') {
+                container.innerHTML = `
+                    <div class="min-h-screen gradient-bg flex items-center justify-center p-6 relative overflow-hidden">
+                        <div class="absolute top-10 left-10 text-white/10 text-9xl animate-pulse">🌙</div>
+                        <div class="absolute bottom-10 right-10 text-white/10 text-9xl">⭐</div>
+                        <div class="bg-white/95 backdrop-blur-xl p-10 rounded-[50px] w-full max-w-md shadow-2xl text-center z-10 border border-white/20 animate__animated animate__zoomIn">
+                            <div class="mb-6 inline-block p-4 bg-emerald-50 rounded-full text-5xl">🕌</div>
+                            <h1 class="text-4xl font-black text-emerald-800 mb-2 tracking-tighter uppercase italic">Ramadhan Run</h1>
+                            <p class="text-emerald-600/60 font-bold mb-10 text-sm tracking-widest uppercase">Berburu Takjil & Ilmu TKA</p>
+                            <div class="space-y-4">
+                                <input id="input-name" class="w-full p-5 rounded-3xl bg-gray-50 border-2 border-transparent focus:border-emerald-500 outline-none font-bold text-gray-700 transition-all" placeholder="Nama Lengkap" value="${state.userName}">
+                                <input id="input-class" class="w-full p-5 rounded-3xl bg-gray-50 border-2 border-transparent focus:border-emerald-500 outline-none font-bold text-gray-700 transition-all" placeholder="Kelas (Contoh: XII-A)" value="${state.userClass}">
+                                <button onclick="window.startApp()" class="w-full bg-gradient-to-r from-orange-500 to-amber-500 text-white font-black py-5 rounded-3xl shadow-xl active:scale-95 transition-all text-lg">MULAI BERBURU</button>
+                            </div>
+                            <p class="mt-8 text-[10px] text-gray-400 font-bold tracking-widest uppercase">Edisi Persiapan TKA 2026</p>
+                        </div>
+                    </div>
+                `;
+            } else if (state.currentScreen === 'play') {
+                const q = database[state.level][state.qIdx];
+                container.innerHTML = `
+                    <div class="min-h-screen bg-gray-50 p-4 pb-32 animate__animated animate__fadeIn">
+                        ${renderHUD()}
+                        <div class="max-w-xl mx-auto bg-white p-8 rounded-[45px] shadow-2xl border border-gray-100">
+                            <div class="flex justify-between items-center mb-6">
+                                <span class="text-xs font-black text-emerald-600 px-4 py-2 bg-emerald-50 rounded-2xl uppercase italic">Soal ${state.qIdx + 1}/5</span>
+                            </div>
+                            <div class="bg-emerald-50/50 p-8 rounded-[35px] mb-8 text-gray-800 font-bold text-lg leading-relaxed border-2 border-emerald-100/50 shadow-inner">
+                                ${q.q.replace(/\n/g, '<br>')}
+                            </div>
+                            <div class="space-y-4">
+                                ${q.o.map((opt, i) => `
+                                    <button onclick="window.answerQuestion(${i})" class="w-full text-left p-5 rounded-[25px] border-2 border-gray-50 bg-gray-50/50 hover:border-emerald-500 hover:bg-emerald-50 transition-all flex items-center gap-5 group active:scale-[0.97]">
+                                        <span class="w-12 h-12 min-w-[48px] rounded-2xl bg-white shadow-sm group-hover:bg-emerald-600 group-hover:text-white text-emerald-800 flex items-center justify-center font-black text-xl border border-gray-100">${String.fromCharCode(65+i)}</span>
+                                        <span class="font-bold text-gray-700">${opt}</span>
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                        ${renderFooter()}
+                    </div>
+                `;
+            } else if (state.currentScreen === 'bonus') {
+                container.innerHTML = `
+                    <div class="min-h-screen bg-gray-50 p-4 pb-32 animate__animated animate__fadeIn">
+                        ${renderHUD()}
+                        <div class="max-w-xl mx-auto bg-white p-10 rounded-[50px] shadow-2xl text-center border-t-[12px] border-orange-400 animate__animated animate__bounceIn">
+                            <div class="inline-block p-6 bg-orange-50 rounded-full mb-6"><div class="text-7xl animate-bounce">🍧</div></div>
+                            <h2 class="text-3xl font-black text-gray-800 tracking-tighter uppercase italic">Bonus Takjil!</h2>
+                            <p class="text-orange-500 text-xs font-black uppercase mt-2 mb-10 tracking-[0.3em]">Susun Kata Rahasia</p>
+                            <div class="flex flex-wrap justify-center gap-3 mb-12">
+                                ${state.availableLetters.map((char, i) => `
+                                    <button onclick="window.selectChar('${char}', ${i})" class="w-14 h-14 bg-gradient-to-b from-orange-400 to-orange-600 text-white font-black rounded-2xl text-2xl shadow-[0_8px_0_rgb(194,120,3)] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center">${char}</button>
+                                `).join('')}
+                            </div>
+                            <div class="bg-emerald-50 p-6 rounded-[30px] mb-12 border-2 border-dashed border-emerald-200">
+                                <div class="text-4xl font-black text-emerald-700 tracking-[0.2em] uppercase italic min-h-[1.2em]">${state.bonusInput || "......"}</div>
+                            </div>
+                            <div class="flex gap-4">
+                                <button onclick="window.resetBonus()" class="flex-1 bg-gray-100 py-5 rounded-3xl font-black text-gray-400 uppercase tracking-widest text-xs">ULANG</button>
+                                <button onclick="window.checkBonus()" class="flex-1 bg-emerald-600 py-5 rounded-3xl font-black text-white shadow-xl hover:bg-emerald-700 uppercase tracking-widest text-xs">KLAIM TAKJIL</button>
+                            </div>
+                        </div>
+                        ${renderFooter()}
+                    </div>
+                `;
+            } else if (state.currentScreen === 'result') {
+                container.innerHTML = `
+                    <div class="min-h-screen bg-gray-50 p-4 pb-32 animate__animated animate__fadeIn">
+                        <div class="max-w-xl mx-auto bg-white p-10 rounded-[50px] shadow-2xl border border-gray-50">
+                            <div class="text-center mb-10">
+                                <div class="text-7xl mb-6">🏆</div>
+                                <h2 class="text-4xl font-black text-emerald-900 tracking-tighter italic">FINISH LINE!</h2>
+                                <div class="mt-4 flex justify-center gap-4">
+                                    <div class="bg-orange-50 px-4 py-2 rounded-2xl text-center">
+                                        <p class="text-[10px] font-black text-orange-400 uppercase">Skor</p>
+                                        <p class="text-2xl font-black text-orange-600">${state.score}</p>
+                                    </div>
+                                    <div class="bg-emerald-50 px-4 py-2 rounded-2xl text-center">
+                                        <p class="text-[10px] font-black text-emerald-400 uppercase">Takjil</p>
+                                        <p class="text-2xl font-black text-emerald-600">🍱 ${state.takjil}</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <p class="font-black text-gray-400 text-[10px] uppercase tracking-[0.2em] mb-4 ml-2">Top 10 Klasemen</p>
+                            <div class="space-y-3 mb-10 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
+                                ${state.leaderboard.length > 0 ? state.leaderboard.map((entry, i) => `
+                                    <div class="flex justify-between items-center p-5 rounded-[25px] border-2 ${entry.name === state.userName ? 'bg-orange-50 border-orange-200' : 'bg-gray-50 border-transparent'}">
+                                        <div class="flex items-center gap-4">
+                                            <span class="font-black w-10 h-10 flex items-center justify-center rounded-xl ${i === 0 ? 'bg-yellow-400' : 'bg-gray-200'} text-white">${i+1}</span>
+                                            <div>
+                                                <p class="font-black text-gray-800 text-sm leading-none mb-1 uppercase">${entry.name}</p>
+                                                <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest">${entry.class}</p>
+                                            </div>
+                                        </div>
+                                        <div class="text-right">
+                                            <p class="font-black text-emerald-600 text-xl leading-none">${entry.score}</p>
+                                            <p class="text-[9px] text-emerald-400 font-black uppercase mt-1">🍱 ${entry.takjil} Takjil</p>
+                                        </div>
+                                    </div>
+                                `).join('') : '<p class="text-center text-gray-400 italic py-10">Memuat klasemen...</p>'}
+                            </div>
+                            <button onclick="window.location.reload()" class="w-full bg-emerald-800 text-white py-6 rounded-[30px] font-black text-xl shadow-2xl border-b-8 border-emerald-950 uppercase">MAIN LAGI YUK!</button>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function renderHUD() {
+            return `
+                <div class="max-w-xl mx-auto flex justify-between bg-white/80 backdrop-blur-md p-5 rounded-[30px] shadow-xl mb-6 border-b-4 border-emerald-500 sticky top-4 z-40">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center text-xl">👤</div>
+                        <div>
+                            <p class="text-[10px] font-black text-emerald-400 uppercase tracking-tighter leading-none mb-1">Pejuang</p>
+                            <p class="font-black text-emerald-900 truncate max-w-[80px] text-sm leading-none">${state.userName || 'Tamu'}</p>
+                        </div>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-[10px] font-black text-gray-400 uppercase mb-1">Level</p>
+                        <p class="font-black text-orange-500 uppercase px-3 py-1 bg-orange-50 rounded-lg text-xs border border-orange-100">${state.level}</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-[10px] font-black text-gray-400 uppercase mb-1">Skor</p>
+                        <p class="font-black text-emerald-600 text-xl leading-none">${state.score}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderFooter() {
+            return `
+                <div class="fixed bottom-8 left-1/2 -translate-x-1/2 bg-white/80 backdrop-blur-xl px-12 py-5 rounded-[40px] flex gap-16 shadow-2xl border border-white/40 z-30 ring-1 ring-black/5">
+                    <div class="text-center">
+                        <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Koleksi</p>
+                        <p class="font-black text-emerald-600 text-lg">🍱 ${state.takjil}</p>
+                    </div>
+                    <div class="h-10 w-[2px] bg-gray-100 self-center"></div>
+                    <button onclick="window.showLeaderboard()" class="text-center group">
+                        <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Leaderboard</p>
+                        <p class="font-black text-orange-500 text-lg group-hover:scale-110 transition-transform">🏆 CEK</p>
+                    </button>
+                </div>
+            `;
+        }
+
+        // --- HANDLERS (EXPOSED TO WINDOW) ---
+        window.startApp = () => {
+            state.userName = document.getElementById('input-name').value;
+            state.userClass = document.getElementById('input-class').value;
+            if (!state.userName || !state.userClass) {
+                alert("Isi data dulu ya!");
+                return;
+            }
+            state.currentScreen = 'play';
+            render();
+        };
+
+        window.answerQuestion = (idx) => {
+            if (state.isAnswering) return;
+            state.isAnswering = true;
+            
+            const q = database[state.level][state.qIdx];
+            const isCorrect = idx === q.c;
+
+            const feedback = document.createElement('div');
+            feedback.className = `fixed inset-0 flex items-center justify-center z-50 p-6 bg-emerald-900/40 backdrop-blur-md animate__animated animate__fadeIn`;
+            feedback.innerHTML = `
+                <div class="p-10 rounded-[50px] shadow-2xl text-center max-w-xs w-full animate__animated animate__zoomIn border-b-8 ${isCorrect ? 'bg-emerald-600 border-emerald-800' : 'bg-red-500 border-red-800'} text-white">
+                    <div class="text-6xl mb-6">${isCorrect ? '✨' : '💡'}</div>
+                    <p class="text-2xl font-black italic leading-tight">${isCorrect ? 'Hebat! Semangat terus! 🏆' : 'Wah, masih salah. Hati-hati ya! ⚠️'}</p>
+                </div>
+            `;
+            document.body.appendChild(feedback);
+
+            if (isCorrect) {
+                const points = state.level === 'mudah' ? 10 : state.level === 'sedang' ? 20 : 30;
+                state.score += points;
+                state.takjil += 1;
+            }
+
+            setTimeout(() => {
+                feedback.remove();
+                state.isAnswering = false;
+                if (state.qIdx + 1 < database[state.level].length) {
+                    state.qIdx++;
+                } else {
+                    initBonus();
+                }
+                render();
+            }, 1500);
+        };
+
+        function initBonus() {
+            const b = bonusData[state.level];
+            state.currentScreen = 'bonus';
+            state.availableLetters = [...b.scrambled];
+            state.bonusInput = '';
+        }
+
+        window.selectChar = (char, index) => {
+            state.bonusInput += char;
+            state.availableLetters.splice(index, 1);
+            render();
+        };
+
+        window.resetBonus = () => {
+            const b = bonusData[state.level];
+            state.availableLetters = [...b.scrambled];
+            state.bonusInput = '';
+            render();
+        };
+
+        window.checkBonus = () => {
+            const b = bonusData[state.level];
+            if (state.bonusInput === b.word) {
+                state.score += 50;
+                state.takjil += 3;
+                if (state.level === 'mudah') { 
+                    state.level = 'sedang'; state.qIdx = 0; state.currentScreen = 'play'; 
+                }
+                else if (state.level === 'sedang') { 
+                    state.level = 'sulit'; state.qIdx = 0; state.currentScreen = 'play'; 
+                }
+                else { 
+                    finishGame(); 
+                }
+                render();
+            } else {
+                alert("Salah! Coba lagi.");
+                window.resetBonus();
+            }
+        };
+
+        async function finishGame() {
+            state.currentScreen = 'result';
+            render();
+            
+            // RULE 3: Check user auth before write
+            if (state.user) {
+                try {
+                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'scores'), {
+                        name: state.userName,
+                        class: state.userClass,
+                        score: state.score,
+                        takjil: state.takjil,
+                        timestamp: serverTimestamp()
+                    });
+                } catch (e) {
+                    console.error("Gagal simpan skor:", e);
+                }
+            }
+        }
+
+        window.showLeaderboard = () => {
+            state.currentScreen = 'result';
+            render();
+        };
+
+        // Jalankan inisialisasi
+        init();
+
+    </script>
+</body>
+</html>
